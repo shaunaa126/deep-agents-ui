@@ -13,22 +13,33 @@ interface ClientProviderProps {
   children: ReactNode;
   deploymentUrl: string;
   apiKey: string;
+  authToken?: string;
 }
 
 export function ClientProvider({
   children,
   deploymentUrl,
   apiKey,
+  authToken,
 }: ClientProviderProps) {
   const client = useMemo(() => {
+    const headers: Record<string, string> = {
+      "Content-Type": "application/json",
+    };
+    
+    if (apiKey) {
+      headers["X-Api-Key"] = apiKey;
+    }
+    
+    if (authToken) {
+      headers["Authorization"] = `Bearer ${authToken}`;
+    }
+    
     return new Client({
       apiUrl: deploymentUrl,
-      defaultHeaders: {
-        "Content-Type": "application/json",
-        "X-Api-Key": apiKey,
-      },
+      defaultHeaders: headers,
     });
-  }, [deploymentUrl, apiKey]);
+  }, [deploymentUrl, apiKey, authToken]);
 
   const value = useMemo(() => ({ client }), [client]);
 

@@ -56,6 +56,9 @@ function HomePageContent() {
 
   const langsmithApiKey =
     config?.langsmithApiKey || process.env.NEXT_PUBLIC_LANGSMITH_API_KEY || "";
+  
+  const authToken =
+    config?.authToken || process.env.NEXT_PUBLIC_AUTHORIZATION_TOKEN || "";
 
   if (!config) {
     return (
@@ -106,6 +109,7 @@ function HomePageContent() {
       <ClientProvider
         deploymentUrl={config.deploymentUrl}
         apiKey={langsmithApiKey}
+        authToken={authToken}
       >
         <div className="flex h-screen flex-col">
           <header className="flex h-16 items-center justify-between border-b border-border px-6">

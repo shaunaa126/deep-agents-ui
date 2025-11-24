@@ -28,13 +28,16 @@ export function ConfigDialog({
   initialConfig,
 }: ConfigDialogProps) {
   const [deploymentUrl, setDeploymentUrl] = useState(
-    initialConfig?.deploymentUrl || ""
+    initialConfig?.deploymentUrl || "http://0.0.0.0:2024"
   );
   const [assistantId, setAssistantId] = useState(
-    initialConfig?.assistantId || ""
+    initialConfig?.assistantId || "general_agent"
   );
   const [langsmithApiKey, setLangsmithApiKey] = useState(
     initialConfig?.langsmithApiKey || ""
+  );
+  const [authToken, setAuthToken] = useState(
+    initialConfig?.authToken || ""
   );
 
   useEffect(() => {
@@ -42,6 +45,7 @@ export function ConfigDialog({
       setDeploymentUrl(initialConfig.deploymentUrl);
       setAssistantId(initialConfig.assistantId);
       setLangsmithApiKey(initialConfig.langsmithApiKey || "");
+      setAuthToken(initialConfig.authToken || "");
     }
   }, [open, initialConfig]);
 
@@ -55,6 +59,7 @@ export function ConfigDialog({
       deploymentUrl,
       assistantId,
       langsmithApiKey: langsmithApiKey || undefined,
+      authToken: authToken || undefined,
     });
     onOpenChange(false);
   };
@@ -102,6 +107,19 @@ export function ConfigDialog({
               placeholder="lsv2_pt_..."
               value={langsmithApiKey}
               onChange={(e) => setLangsmithApiKey(e.target.value)}
+            />
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="authToken">
+              Authorization Token{" "}
+              <span className="text-muted-foreground">(Optional)</span>
+            </Label>
+            <Input
+              id="authToken"
+              type="password"
+              placeholder="Bearer token..."
+              value={authToken}
+              onChange={(e) => setAuthToken(e.target.value)}
             />
           </div>
         </div>
