@@ -13,6 +13,7 @@ import type { TodoItem } from "@/app/types/types";
 import { useClient } from "@/providers/ClientProvider";
 import { HumanResponse } from "@/app/types/inbox";
 import { useQueryState } from "nuqs";
+import { MultimodalContentBlock } from "@/app/utils/multimodal-utils";
 
 export type StateType = {
   messages: Message[];
@@ -53,8 +54,19 @@ export function useChat({
   });
 
   const sendMessage = useCallback(
-    (content: string) => {
-      const newMessage: Message = { id: uuidv4(), type: "human", content };
+    (content: string, contentBlocks?: MultimodalContentBlock[]) => {
+      const messageContent = contentBlocks && contentBlocks.length > 0
+        ? [
+            ...(content.trim().length > 0 ? [{ type: "text" as const, text: content }] : []),
+            ...contentBlocks,
+          ]
+        : content;
+
+      const newMessage: Message = { 
+        id: uuidv4(), 
+        type: "human", 
+        content: messageContent 
+      };
       stream.submit(
         { messages: [newMessage] },
         {

@@ -18,6 +18,7 @@ import {
   Clock,
   Circle,
   FileIcon,
+  Plus,
 } from "lucide-react";
 import { ChatMessage } from "@/app/components/ChatMessage";
 import type { TodoItem, ToolCall } from "@/app/types/types";
@@ -32,6 +33,9 @@ import { useQueryState } from "nuqs";
 import { cn } from "@/lib/utils";
 import { useStickToBottom } from "use-stick-to-bottom";
 import { FilesPopover } from "@/app/components/TasksFilesSidebar";
+import { useFileUpload } from "@/app/hooks/useFileUpload";
+import { ContentBlocksPreview } from "@/app/components/ContentBlocksPreview";
+import { Label } from "@/components/ui/label";
 
 interface ChatInterfaceProps {
   assistant: Assistant | null;
@@ -116,6 +120,17 @@ export const ChatInterface = React.memo<ChatInterfaceProps>(
     const [input, _setInput] = useState("");
     const { scrollRef, contentRef } = useStickToBottom();
 
+    // Add file upload functionality
+    const {
+      contentBlocks,
+      handleFileUpload,
+      dropRef,
+      removeBlock,
+      resetBlocks,
+      dragOver,
+      handlePaste,
+    } = useFileUpload();
+
     const inputCallbackRef = useRef(onInput);
     inputCallbackRef.current = onInput;
 
@@ -154,28 +169,40 @@ export const ChatInterface = React.memo<ChatInterfaceProps>(
         if (submitDisabled) return;
 
         const messageText = input.trim();
-        if (!messageText || isLoading) return;
+        if (!messageText && contentBlocks.length === 0) return;
+        if (isLoading) return;
+        
         if (debugMode) {
+          const content = contentBlocks.length > 0
+            ? [
+                ...(messageText.length > 0 ? [{ type: "text" as const, text: messageText }] : []),
+                ...contentBlocks,
+              ]
+            : messageText;
+          
           runSingleStep([
             {
               id: uuidv4(),
               type: "human",
-              content: messageText,
+              content,
             },
           ]);
         } else {
-          sendMessage(messageText);
+          sendMessage(messageText, contentBlocks);
         }
         setInput("");
+        resetBlocks();
       },
       [
         input,
+        contentBlocks,
         isLoading,
         sendMessage,
         debugMode,
         setInput,
         runSingleStep,
         submitDisabled,
+        resetBlocks,
       ]
     );
 
@@ -188,6 +215,13 @@ export const ChatInterface = React.memo<ChatInterfaceProps>(
         }
       },
       [handleSubmit, submitDisabled]
+    );
+
+    const handleInputChange = useCallback(
+      (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+        setInput(e.target.value);
+      },
+      [setInput]
     );
 
     const handleContinue = useCallback(() => {
@@ -406,10 +440,6 @@ export const ChatInterface = React.memo<ChatInterfaceProps>(
 
     const hasTasks = todos.length > 0;
     const hasFiles = Object.keys(files).length > 0;
-
-    const handleInputChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-      setInput(e.target.value);
-    };
 
     return (
       <div className="flex flex-1 flex-col overflow-hidden">
@@ -675,28 +705,63 @@ export const ChatInterface = React.memo<ChatInterfaceProps>(
                 )}
               </div>
             )}
-            <form
-              onSubmit={handleSubmit}
-              className="flex flex-col"
-            >
-              <textarea
-                ref={textareaRef}
-                value={input}
-                onChange={handleInputChange}
-                onKeyDown={handleKeyDown}
-                placeholder={isLoading ? "Running..." : "Write your message..."}
-                className="font-inherit field-sizing-content flex-1 resize-none border-0 bg-transparent px-[18px] pb-[13px] pt-[14px] text-sm leading-7 text-primary outline-none placeholder:text-tertiary"
-                rows={1}
-              />
-              <div className="flex justify-between gap-2 p-3">
-                <div className="flex items-center gap-2">{controls}</div>
+            <div ref={dropRef} className="relative">
+              {dragOver && (
+                <div className="absolute inset-0 z-50 flex items-center justify-center rounded-lg border-2 border-dashed border-primary bg-primary/5 backdrop-blur-sm">
+                  <p className="text-lg font-medium text-primary">
+                    Drop files here to upload
+                  </p>
+                </div>
+              )}
+              
+              <form
+                onSubmit={handleSubmit}
+                className="flex flex-col"
+              >
+                {contentBlocks.length > 0 && (
+                  <ContentBlocksPreview
+                    blocks={contentBlocks}
+                    onRemove={removeBlock}
+                  />
+                )}
+                
+                <textarea
+                  ref={textareaRef}
+                  value={input}
+                  onChange={handleInputChange}
+                  onKeyDown={handleKeyDown}
+                  onPaste={handlePaste}
+                  placeholder={isLoading ? "Running..." : "Write your message..."}
+                  className="font-inherit field-sizing-content flex-1 resize-none border-0 bg-transparent px-[18px] pb-[13px] pt-[14px] text-sm leading-7 text-primary outline-none placeholder:text-tertiary"
+                  rows={1}
+                />
+                <div className="flex justify-between gap-2 p-3">
+                  <div className="flex items-center gap-2">
+                    {controls}
+                    
+                    <Label
+                      htmlFor="file-input"
+                      className="flex cursor-pointer items-center gap-2 text-tertiary hover:text-primary transition-colors"
+                    >
+                      <Plus className="size-4" />
+                      <span className="text-sm">Upload</span>
+                    </Label>
+                    <input
+                      id="file-input"
+                      type="file"
+                      onChange={handleFileUpload}
+                      multiple
+                      accept="image/jpeg,image/png,image/gif,image/webp,application/pdf"
+                      className="hidden"
+                    />
+                  </div>
 
                 <div className="flex justify-end gap-2">
                   <Button
                     type={isLoading ? "button" : "submit"}
                     variant={isLoading ? "destructive" : "default"}
                     onClick={isLoading ? stopStream : handleSubmit}
-                    disabled={!isLoading && (submitDisabled || !input.trim())}
+                    disabled={!isLoading && (submitDisabled || (!input.trim() && contentBlocks.length === 0))}
                   >
                     {isLoading ? (
                       <>
@@ -713,6 +778,7 @@ export const ChatInterface = React.memo<ChatInterfaceProps>(
                 </div>
               </div>
             </form>
+            </div>
           </div>
           {banner && (
             <div className="mx-auto mb-3 mt-3 w-[calc(100%-32px)] max-w-[512px]">
