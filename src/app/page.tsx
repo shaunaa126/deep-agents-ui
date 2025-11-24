@@ -2,6 +2,8 @@
 
 import React, { useState, useEffect, Suspense } from "react";
 import { useQueryState } from "nuqs";
+import { useSession } from "next-auth/react";
+import { useRouter } from "next/navigation";
 import { getConfig, saveConfig, StandaloneConfig } from "@/lib/config";
 import { ConfigDialog } from "@/app/components/ConfigDialog";
 import { Button } from "@/components/ui/button";
@@ -18,6 +20,8 @@ import { ChatProvider } from "@/providers/ChatProvider";
 import { ChatInterface } from "@/app/components/ChatInterface";
 
 function HomePageContent() {
+  const { data: _session, status } = useSession();
+  const router = useRouter();
   const [config, setConfig] = useState<StandaloneConfig | null>(null);
   const [configDialogOpen, setConfigDialogOpen] = useState(false);
   const [debugMode, _] = useState(false);
@@ -27,6 +31,15 @@ function HomePageContent() {
 
   const [mutateThreads, setMutateThreads] = useState<(() => void) | null>(null);
   const [interruptCount, setInterruptCount] = useState(0);
+  
+  const isDevMode = process.env.NEXT_PUBLIC_DEV_MODE === "true";
+
+  // Redirect to login if not authenticated (skip in dev mode)
+  useEffect(() => {
+    if (!isDevMode && status === "unauthenticated") {
+      router.push("/login");
+    }
+  }, [status, router, isDevMode]);
 
   // On mount, check for saved config, otherwise show config dialog
   useEffect(() => {
@@ -59,6 +72,18 @@ function HomePageContent() {
   
   const authToken =
     config?.authToken || process.env.NEXT_PUBLIC_AUTHORIZATION_TOKEN || "";
+
+  // Show loading while checking authentication (skip in dev mode)
+  if (!isDevMode && status === "loading") {
+    return (
+      <div className="flex h-screen items-center justify-center">
+        <div className="flex flex-col items-center gap-4">
+          <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+          <p className="text-sm text-muted-foreground">Loading...</p>
+        </div>
+      </div>
+    );
+  }
 
   if (!config) {
     return (

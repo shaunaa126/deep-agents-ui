@@ -1,5 +1,6 @@
 import { Inter } from "next/font/google";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
+import { SessionProvider } from "@/providers/SessionProvider";
 import { Toaster } from "sonner";
 import "./globals.css";
 
@@ -19,8 +20,10 @@ export default function RootLayout({
         className={inter.className}
         suppressHydrationWarning
       >
-        <NuqsAdapter>{children}</NuqsAdapter>
-        <Toaster />
+        <SessionProvider>
+          <NuqsAdapter>{children}</NuqsAdapter>
+          <Toaster />
+        </SessionProvider>
       </body>
     </html>
   );
