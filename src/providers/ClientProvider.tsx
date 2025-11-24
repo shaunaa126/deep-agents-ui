@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useMemo, ReactNode } from "react";
 import { Client } from "@langchain/langgraph-sdk";
+import { useSession } from "next-auth/react";
 
 interface ClientContextValue {
   client: Client;
@@ -22,6 +23,9 @@ export function ClientProvider({
   apiKey,
   authToken,
 }: ClientProviderProps) {
+  const { data: session, status } = useSession();
+  const isDevMode = process.env.NEXT_PUBLIC_DEV_MODE === "true";
+  
   const client = useMemo(() => {
     const headers: Record<string, string> = {
       "Content-Type": "application/json",
@@ -31,15 +35,28 @@ export function ClientProvider({
       headers["X-Api-Key"] = apiKey;
     }
     
-    if (authToken) {
-      headers["Authorization"] = `Bearer ${authToken}`;
+    // In dev mode, use authToken from config/env; otherwise use session token
+    if (isDevMode) {
+      if (authToken) {
+        headers["Authorization"] = `Bearer ${authToken}`;
+        console.log("[ClientProvider] Dev mode: Authorization header set from config/env");
+      } else {
+        console.log("[ClientProvider] Dev mode: No auth token provided");
+      }
+    } else {
+      if (session?.token) {
+        headers["Authorization"] = `Bearer ${session.token}`;
+        console.log("[ClientProvider] Authorization header set from session");
+      } else {
+        console.log("[ClientProvider] No session token available, status:", status);
+      }
     }
     
     return new Client({
       apiUrl: deploymentUrl,
       defaultHeaders: headers,
     });
-  }, [deploymentUrl, apiKey, authToken]);
+  }, [deploymentUrl, apiKey, session?.token, authToken, status, isDevMode]);
 
   const value = useMemo(() => ({ client }), [client]);
 

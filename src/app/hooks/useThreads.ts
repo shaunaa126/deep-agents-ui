@@ -1,6 +1,6 @@
 import useSWRInfinite from "swr/infinite";
 import type { Thread } from "@langchain/langgraph-sdk";
-import { Client } from "@langchain/langgraph-sdk";
+import { useClient } from "@/providers/ClientProvider";
 import { getConfig } from "@/lib/config";
 import { validate } from "uuid";
 
@@ -30,6 +30,7 @@ export function useThreads(props: {
   limit?: number;
 }) {
   const pageSize = props.limit || DEFAULT_PAGE_SIZE;
+  const client = useClient();
 
   return useSWRInfinite(
     (pageIndex: number, previousPageData: ThreadItem[] | null) => {
@@ -44,31 +45,16 @@ export function useThreads(props: {
         return null;
       }
 
-      const apiKey =
-        config.langsmithApiKey ||
-        process.env.NEXT_PUBLIC_LANGSMITH_API_KEY ||
-        "";
-      const authToken =
-        config.authToken ||
-        process.env.NEXT_PUBLIC_AUTHORIZATION_TOKEN ||
-        "";
-
       return {
         kind: "threads" as const,
         pageIndex,
         pageSize,
-        deploymentUrl: config.deploymentUrl,
         assistantId: config.assistantId,
-        apiKey,
-        authToken,
         status: props?.status,
       };
     },
     async ({
-      deploymentUrl,
       assistantId,
-      apiKey,
-      authToken,
       status,
       pageIndex,
       pageSize,
@@ -76,29 +62,9 @@ export function useThreads(props: {
       kind: "threads";
       pageIndex: number;
       pageSize: number;
-      deploymentUrl: string;
       assistantId: string;
-      apiKey: string;
-      authToken: string;
       status?: Thread["status"];
     }) => {
-      const headers: Record<string, string> = {
-        "Content-Type": "application/json",
-      };
-      
-      if (apiKey) {
-        headers["X-Api-Key"] = apiKey;
-      }
-      
-      if (authToken) {
-        headers["Authorization"] = `Bearer ${authToken}`;
-      }
-      
-      const client = new Client({
-        apiUrl: deploymentUrl,
-        defaultHeaders: headers,
-      });
-
       const threads = await client.threads.search({
         limit: pageSize,
         offset: pageIndex * pageSize,
