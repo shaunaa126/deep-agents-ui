@@ -1,6 +1,6 @@
 export interface StandaloneConfig {
-  deploymentUrl: string;
-  assistantId: string;
+  deploymentUrl?: string;
+  assistantId?: string;
   langsmithApiKey?: string;
   authToken?: string;
 }

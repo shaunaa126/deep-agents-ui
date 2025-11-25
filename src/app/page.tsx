@@ -46,7 +46,7 @@ function HomePageContent() {
     const savedConfig = getConfig();
     if (savedConfig) {
       setConfig(savedConfig);
-      if (!assistantId) {
+      if (!assistantId && savedConfig.assistantId) {
         setAssistantId(savedConfig.assistantId);
       }
     } else {
@@ -57,7 +57,7 @@ function HomePageContent() {
 
   // If config changes, update the assistantId
   useEffect(() => {
-    if (config && !assistantId) {
+    if (config && !assistantId && config.assistantId) {
       setAssistantId(config.assistantId);
     }
   }, [config, assistantId, setAssistantId]);
@@ -67,11 +67,22 @@ function HomePageContent() {
     setConfig(newConfig);
   };
 
-  const langsmithApiKey =
-    config?.langsmithApiKey || process.env.NEXT_PUBLIC_LANGSMITH_API_KEY || "";
+  // Priority: 1. Environment Variable, 2. Config Dialog, 3. Default
+  // Exception: assistantId can be overridden by Config Dialog
+  // Exception: authToken only used in dev mode (SSO in production)
+  const deploymentUrl =
+    process.env.NEXT_PUBLIC_DEPLOYMENT_URL || config?.deploymentUrl || "";
   
-  const authToken =
-    config?.authToken || process.env.NEXT_PUBLIC_AUTHORIZATION_TOKEN || "";
+  const configuredAssistantId =
+    config?.assistantId || process.env.NEXT_PUBLIC_ASSISTANT_ID || "general_agent";
+  
+  const langsmithApiKey =
+    process.env.NEXT_PUBLIC_LANGSMITH_API_KEY || config?.langsmithApiKey || "";
+  
+  // authToken only used in dev mode; in production, SSO provides the token
+  const authToken = isDevMode
+    ? (config?.authToken || process.env.NEXT_PUBLIC_AUTHORIZATION_TOKEN || "")
+    : "";
 
   // Show loading while checking authentication (skip in dev mode)
   if (!isDevMode && status === "loading") {
@@ -112,8 +123,8 @@ function HomePageContent() {
   }
 
   const assistant: Assistant = {
-    assistant_id: config.assistantId,
-    graph_id: config.assistantId,
+    assistant_id: configuredAssistantId,
+    graph_id: configuredAssistantId,
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),
     config: {},
@@ -132,14 +143,14 @@ function HomePageContent() {
         initialConfig={config}
       />
       <ClientProvider
-        deploymentUrl={config.deploymentUrl}
+        deploymentUrl={deploymentUrl}
         apiKey={langsmithApiKey}
         authToken={authToken}
       >
         <div className="flex h-screen flex-col">
           <header className="flex h-16 items-center justify-between border-b border-border px-6">
             <div className="flex items-center gap-4">
-              <h1 className="text-xl font-semibold">Deep Agent UI</h1>
+              <h1 className="text-xl font-semibold">Autopilot</h1>
               {!sidebar && (
                 <Button
                   variant="ghost"
@@ -160,7 +171,7 @@ function HomePageContent() {
             <div className="flex items-center gap-2">
               <div className="text-sm text-muted-foreground">
                 <span className="font-medium">Assistant:</span>{" "}
-                {config.assistantId}
+                {configuredAssistantId}
               </div>
               <Button
                 variant="outline"
